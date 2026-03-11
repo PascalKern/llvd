@@ -154,3 +154,6 @@ def main(
     except Exception as e:
         click.echo(click.style(f"Error: {str(e)}", fg="red"), err=True)
         ctx.exit(1)
+
+if __name__ == "__main__":
+    main()

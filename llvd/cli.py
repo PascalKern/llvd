@@ -32,7 +32,7 @@ RED_COLOR = "\u001b[31m"
     "--resolution",
     "-r",
     default="720",
-    type=click.Choice(["360", "540", "720", "1080"], case_sensitive=False),
+    type=click.Choice(["640", "720", "1080"], case_sensitive=False),
     help="Video resolution (default: 720)",
 )
 @click.option(
@@ -68,6 +68,12 @@ RED_COLOR = "\u001b[31m"
     default=None,
     help="Path to a file containing a list of proxies (one per line)",
 )
+@click.option(
+    "--output",
+    "-o",
+    default="./out/",
+    help="Output directory for downloads",
+)
 @click.pass_context
 def main(
     ctx: click.Context,
@@ -81,6 +87,7 @@ def main(
     path: Optional[str],
     throttle: Optional[str],
     proxy_file: Optional[str],
+    output: Optional[str],
 ) -> None:
     """
     LinkedIn Learning Video Downloader (LLVD)
@@ -128,7 +135,8 @@ def main(
             caption=caption,
             exercise=exercise,
             throttle=throttle_values,
-            proxies=proxies
+            proxies=proxies,
+            base_dir=output
         )
 
         if cookies:

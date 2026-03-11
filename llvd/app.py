@@ -22,15 +22,25 @@ import time
 
 class App:
     def __init__(
-        self, email, password, course_slug, resolution, caption, exercise, throttle, proxies=None
+        self,
+        email,
+        password,
+        course_slug,
+        resolution,
+        caption,
+        exercise,
+        throttle,
+        proxies=None,
+        base_dir=None,
     ):
         self.email = email
         self.password = password
+        self.base_dir = base_dir or "."
         self.course_slug = course_slug[0]
-        self.course_download_dir = f"./{self.course_slug}"
+        self.course_type = course_slug[1]
+        self.course_download_dir = os.path.join(self.base_dir, self.course_slug)
         self.downloaded_videos = set()
         self._load_downloaded_videos()
-        self.course_type = course_slug[1]
         self.link = ""
         self.video_format = resolution
         self.caption = caption
@@ -47,24 +57,6 @@ class App:
         # Initialize proxy support
         self.proxies = proxies or []
         self.current_proxy_idx = 0
-        
-        # Initialize summary tracking
-        self.summary = {
-            'courses_processed': 0,
-            'videos': {
-                'total': 0,
-                'downloaded': 0,
-                'skipped': 0,
-                'failed': 0,
-                'already_exist': 0
-            },
-            'chapters': {
-                'total': 0,
-                'empty': 0,
-                'deleted': 0
-            },
-            'errors': []
-        }
         
         # Initialize summary tracking
         self.summary = {
@@ -169,6 +161,7 @@ class App:
                 subprocess.run(command, shell=True)
 
                 # proceed to download
+                self.create_course_dirs(self.course_download_dir)
                 self.download()
             else:
                 with self.get_session() as session:
@@ -194,19 +187,19 @@ class App:
                         )
                         sys.exit(0)
                     else:
-                        self.create_course_dirs(self.course_slug)
+                        self.create_course_dirs(self.course_download_dir)
                         self.download()
 
         except ConnectionError:
             click.echo(click.style(f"ConnectionError: Failed to connect", fg="red"))
 
     @staticmethod
-    def create_course_dirs(course_slug):
+    def create_course_dirs(path):
         """
         Create file system path for courses
         """
-        if not os.path.exists(f"{course_slug}"):
-            os.makedirs(f"{course_slug}")
+        if not os.path.exists(path):
+            os.makedirs(path, exist_ok=True)
 
     @staticmethod
     def remove_failed_downloads():
@@ -264,6 +257,9 @@ class App:
                 f"Downloading {total_courses} courses from learning-path: {self.course_slug}\n"
             )
 
+            path_dir = os.path.join(self.base_dir, self.course_slug)
+            self.create_course_dirs(path_dir)
+
             for index, course in enumerate(course_list["itemListElement"]):
                 course_token = course["item"]["url"].split("/")[-1]
                 suppress = index + 1 != total_courses
@@ -271,7 +267,9 @@ class App:
                     f"\nDownloading course {index+1}/{total_courses}: {course_token}"
                 )
                 self.course_slug = course_token
-                self.create_course_dirs(course_token)
+                self.course_download_dir = os.path.join(path_dir, course_token)
+                self.create_course_dirs(self.course_download_dir)
+                self._load_downloaded_videos()
                 self.download_entire_course(skip_done_alert=suppress)
 
         except EmptyCourseList as e:
@@ -686,6 +684,7 @@ class App:
                     self._stop_spinner()
                     click.echo(click.style("\n✓ Download completed", fg="green", bold=True))
                 
+                self.summary['courses_processed'] += 1
                 return True
 
             except json.JSONDecodeError as e:
